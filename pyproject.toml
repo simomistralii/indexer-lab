@@ -26,10 +26,10 @@ classifiers = [
   "Topic :: Database",
   "Typing :: Typed",
 ]
-# Both are the author's own labs, pinned to a commit.
+# Both are the author's own labs, published on PyPI.
 dependencies = [
-  "registry-lab @ git+https://github.com/simomistralii/registry-lab@6573b0fcc4abae1d3576429b4b7ca771de4959e9",
-  "rpc-mesh @ git+https://github.com/simomistralii/rpc-mesh@138f90498bc146569890b5ecb8268ab19f7a78eb",
+  "registry-lab>=0.1.0",
+  "rpc-mesh>=0.1.0",
 ]
 
 [project.optional-dependencies]

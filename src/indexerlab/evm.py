@@ -322,7 +322,7 @@ def verify_block(
         if senders:
             try:
                 if sender(tx) != str(tx.get("from", "")).lower():
-                    report.problems.append(f"{label}: the signature was made by another sender than 'from'")
+                    report.problems.append(f"{label}: signed by another sender than 'from'")
             except EncodingError as exc:
                 report.problems.append(f"{label}: {exc}")
     if tx_ok and envelopes is not None and len(envelopes) == len(txs):

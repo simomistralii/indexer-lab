@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* `serve --allow-host NAME`: answer to another `Host` name (a container's service
+  name, for example). Every other `Host` is still refused.
+
 ## 0.1.0 (2026-12-20)
 
 First release.

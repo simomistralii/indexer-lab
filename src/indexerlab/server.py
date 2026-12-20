@@ -9,8 +9,8 @@
 
 It only reads the SQLite file (opened read-only), never a node, so it can run
 beside ``indexer-lab sync``. It binds to 127.0.0.1 by default, refuses
-requests whose ``Host`` is not one it answers to (DNS rebinding), and accepts
-only GET.
+requests whose ``Host`` is not one it answers to (DNS rebinding; add names with
+``--allow-host``), and accepts only GET.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections.abc import Iterable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -39,12 +40,13 @@ class ApiError(Exception):
 class IndexServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], database: str) -> None:
+    def __init__(self, address: tuple[str, int], database: str, allowed_hosts: Iterable[str] = ()) -> None:
         self.database = database
         self.local = threading.local()
         super().__init__(address, _Handler)
         host, port = self.server_address[0], self.server_address[1]
-        self.allowed_hosts = {f"{h}:{port}" for h in ("127.0.0.1", "localhost", "[::1]", str(host))}
+        names = ("127.0.0.1", "localhost", "[::1]", str(host), *(h.strip().lower() for h in allowed_hosts))
+        self.allowed_hosts = {f"{h}:{port}" for h in names if h}
 
     def store(self) -> Store:
         store = getattr(self.local, "store", None)
@@ -157,5 +159,10 @@ class _Handler(BaseHTTPRequestHandler):
     do_POST = do_PUT = do_DELETE = do_PATCH = _refuse  # noqa: N815
 
 
-def make_server(database: str, host: str = "127.0.0.1", port: int = 8700) -> IndexServer:
-    return IndexServer((host, port), database)
+def make_server(
+    database: str, host: str = "127.0.0.1", port: int = 8700, allowed_hosts: Iterable[str] = ()
+) -> IndexServer:
+    """``allowed_hosts`` adds names the server answers to, such as a container's
+    service name when it listens on another interface; requests with any other
+    ``Host`` are still refused."""
+    return IndexServer((host, port), database, allowed_hosts)

@@ -24,6 +24,7 @@ import argparse
 import contextlib
 import copy
 import hashlib
+import importlib.util
 import json
 import sys
 import threading
@@ -34,9 +35,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-try:  # an installed indexer-lab (the wheel test) wins over the checkout
-    import indexerlab  # noqa: F401
-except ImportError:  # pragma: no cover - only when nothing is installed
+if importlib.util.find_spec("indexerlab") is None:  # an installed indexer-lab (the wheel test) wins
     sys.path.insert(0, str(ROOT / "src"))
 
 import registrylab  # noqa: E402

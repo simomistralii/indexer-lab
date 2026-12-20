@@ -3,8 +3,9 @@
 * ``GET /v1/health``  the index's chain and tip.
 * ``GET /v1/coverage``  what is indexed, how it was checked, reorgs seen.
 * ``GET /v1/address/<address>/history?limit=50&cursor=B:S&kinds=native,erc20&token=0x..``
+  (the kinds and the token filter follow the chain family; see the README)
 * ``GET /v1/address/<address>/summary``
-* ``GET /v1/tx/<hash>``  one transaction with every transfer in it.
+* ``GET /v1/tx/<hash>``  one transaction with every transfer, output, spend or balance change in it.
 * ``GET /v1/block/<number>``  one block row: its hash, what was checked, traces, anchoring.
 
 It only reads the SQLite file (opened read-only), never a node, so it can run
@@ -24,10 +25,35 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from indexerlab import __version__
-from indexerlab.store import ENTRY_KINDS, Store, StoreError
+from indexerlab.store import ENTRY_KINDS, SOLANA_KINDS, UTXO_KINDS, Store, StoreError
 
 ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
 HASH = re.compile(r"^0x[0-9a-fA-F]{64}$")
+BASE58 = "[1-9A-HJ-NP-Za-km-z]"
+#: Per chain family: what an address, a transaction id and a token look like, and the history kinds.
+FAMILIES: dict[str, dict[str, Any]] = {
+    "evm": {
+        "address": (ADDRESS, "address must be 0x and 40 hex digits"),
+        "tx": (HASH, "a transaction hash is 0x and 64 hex digits"),
+        "token": (ADDRESS, "token must be a contract address"),
+        "kinds": ENTRY_KINDS,
+    },
+    "bitcoin": {
+        "address": (
+            re.compile(f"^(?:{BASE58}{{25,35}}|[a-zA-Z]{{1,83}}1[02-9ac-hj-np-zAC-HJ-NP-Z]{{6,87}})$"),
+            "address must be a base58 or bech32 address",
+        ),
+        "tx": (re.compile(r"^[0-9a-fA-F]{64}$"), "a txid is 64 hex digits"),
+        "token": None,
+        "kinds": UTXO_KINDS,
+    },
+    "solana": {
+        "address": (re.compile(f"^{BASE58}{{32,44}}$"), "address must be a base58 public key"),
+        "tx": (re.compile(f"^{BASE58}{{64,90}}$"), "a transaction id is a base58 signature"),
+        "token": (re.compile(f"^{BASE58}{{32,44}}$"), "token must be a mint address"),
+        "kinds": SOLANA_KINDS,
+    },
+}
 CURSOR = re.compile(r"^(\d{1,12}):(\d{1,9})$")
 
 
@@ -74,14 +100,17 @@ def route(store: Store, path: str, query: dict[str, list[str]]) -> Any:
             "version": __version__,
             "chain": store.get_meta("chain"),
             "chain_id": store.get_meta("chain_id"),
+            "family": store.family,
             "tip": None if tip is None else {"number": tip[0], "hash": tip[1]},
         }
     if rest == ["coverage"]:
         return store.coverage()
+    rules = FAMILIES.get(store.family, FAMILIES["evm"])
     if len(rest) == 3 and rest[0] == "address":
         address = rest[1]
-        if not ADDRESS.match(address):
-            raise ApiError(400, "address must be 0x and 40 hex digits")
+        pattern, problem = rules["address"]
+        if not pattern.match(address):
+            raise ApiError(400, problem)
         if rest[2] == "summary":
             return store.summary(address)
         if rest[2] == "history":
@@ -95,22 +124,26 @@ def route(store: Store, path: str, query: dict[str, list[str]]) -> Any:
             kinds = None
             if "kinds" in query:
                 kinds = [k for k in query["kinds"][0].split(",") if k]
-                if not kinds or set(kinds) - set(ENTRY_KINDS):
-                    raise ApiError(400, f"kinds must be a comma-separated list of {', '.join(ENTRY_KINDS)}")
+                if not kinds or set(kinds) - set(rules["kinds"]):
+                    raise ApiError(400, f"kinds must be a comma-separated list of {', '.join(rules['kinds'])}")
             token = query.get("token", [None])[0]
-            if token is not None and not ADDRESS.match(token):
-                raise ApiError(400, "token must be a contract address")
+            if token is not None:
+                if rules["token"] is None:
+                    raise ApiError(400, "this chain has no tokens to filter by")
+                if not rules["token"][0].match(token):
+                    raise ApiError(400, rules["token"][1])
             entries = store.history(address, limit=limit, before=before, kinds=kinds, token=token)
             next_cursor = entries[-1]["cursor"] if len(entries) == limit else None
             return {
-                "address": address.lower(),
+                "address": address.lower() if store.family == "evm" else address,
                 "entries": entries,
                 "next_cursor": next_cursor,
                 "coverage": {"first_block": store.first(), "last_block": (store.tip() or (None,))[0]},
             }
     if len(rest) == 2 and rest[0] == "tx":
-        if not HASH.match(rest[1]):
-            raise ApiError(400, "a transaction hash is 0x and 64 hex digits")
+        pattern, problem = rules["tx"]
+        if not pattern.match(rest[1]):
+            raise ApiError(400, problem)
         found = store.transaction(rest[1])
         if found is None:
             raise ApiError(404, "this transaction is not in the index")

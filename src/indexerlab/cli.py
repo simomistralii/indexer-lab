@@ -106,7 +106,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     path = _store_path(args)
     Store(path, readonly=True).close()  # fail now if the file is not an index
-    server = make_server(path, args.host, args.port)
+    server = make_server(path, args.host, args.port, args.allow_host)
     print(f"serving {path} on http://{args.host}:{server.server_address[1]}/v1", flush=True)
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_forever()
@@ -170,6 +170,9 @@ def build_parser() -> argparse.ArgumentParser:
     reader(serve)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8700)
+    serve.add_argument(
+        "--allow-host", action="append", default=[], help="another Host name to answer to, e.g. a container's name"
+    )
     serve.set_defaults(func=cmd_serve)
     return parser
 

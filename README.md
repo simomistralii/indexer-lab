@@ -47,7 +47,7 @@ chain identity and token ABIs from [registry-lab](https://github.com/simomistral
 | **Resumes** | each batch is one SQLite transaction; a crash leaves the index at the last whole batch |
 | **Gives you** | a Python API, a CLI, and a read-only local HTTP API for [explorerlab](https://github.com/simomistralii/explorerlab) |
 | **Depends on** | registry-lab and rpc-mesh; [pycryptodome and coincurve](#speed) optional, for speed |
-| **Tested by** | 161 tests: recorded answers from a real geth node, and fake nodes that lie, fork and fall behind on purpose |
+| **Tested by** | 162 tests: recorded answers from a real geth node, and fake nodes that lie, fork and fall behind on purpose |
 
 ## Quick start
 
@@ -194,7 +194,8 @@ store.coverage()                  # what is indexed, how it was checked, reorgs
 `indexer-lab serve` puts the same queries on a read-only local HTTP API
 (`/v1/address/<a>/history`, `/v1/address/<a>/summary`, `/v1/tx/<h>`,
 `/v1/block/<n>`, `/v1/coverage`, `/v1/health`). It opens the file read-only, so
-it runs beside `sync`. Every history page carries the indexed block range, so a
+it runs beside `sync`. It answers only to `localhost`-style `Host` headers;
+`--allow-host NAME` adds one, for a container that other containers reach by name. Every history page carries the indexed block range, so a
 client can say "no transfers between blocks X and Y" rather than "no transfers".
 [docs/explorerlab.md](docs/explorerlab.md) lists what explorerlab would use.
 

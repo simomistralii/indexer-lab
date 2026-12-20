@@ -159,9 +159,14 @@ def _parse_tx(r: _Reader, end: int | None = None) -> Tx:
         outputs.append(TxOut(value, r.varbytes()))
     body_end = r.pos
     if witness:
+        items = 0
         for _ in inputs:
-            for _ in range(r.varint()):
+            for _ in range(count := r.varint()):
                 r.varbytes()
+            items += count
+        if inputs and not items:
+            # Bitcoin Core and Litecoin Core: "Superfluous witness record".
+            raise ParseError("the segwit flag is set but every witness is empty")
     if mweb:
         assert end is not None
         if end - 4 < r.pos:

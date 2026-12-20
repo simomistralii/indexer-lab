@@ -22,6 +22,9 @@ Malformed node answers no longer stop the sync. Found by fuzzing with
 * Bitcoin-family parsing refuses a CompactSize count written longer than it
   needs to be, as Bitcoin Core does ("non-canonical ReadCompactSize()").
 * A receipt type outside 0x00..0x7f is an `EncodingError` (EIP-2718).
+* A raw transaction with the segwit flag set but every witness empty is
+  refused, as Bitcoin Core and Litecoin Core refuse it ("Superfluous witness
+  record").
 
 ## 0.2.0 (2026-12-20)
 

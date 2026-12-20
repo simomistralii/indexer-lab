@@ -83,6 +83,18 @@ def test_a_transaction_with_a_padded_count_is_refused() -> None:
         utxo.parse_tx(padded)
 
 
+def test_a_segwit_flag_with_no_witness_data_is_refused() -> None:
+    body = (
+        b"\x01" + b"\x11" * 32 + b"\x00\x00\x00\x00" + b"\x00" + b"\xff\xff\xff\xff"
+        b"\x01" + (1000).to_bytes(8, "little") + b"\x16\x00\x14" + b"\x22" * 20
+    )
+    legacy = b"\x02\x00\x00\x00" + body + b"\x00\x00\x00\x00"
+    marked = b"\x02\x00\x00\x00" + b"\x00\x01" + body + b"\x00" + b"\x00\x00\x00\x00"
+    assert not utxo.parse_tx(legacy).witness
+    with pytest.raises(utxo.ParseError, match="every witness is empty"):
+        utxo.parse_tx(marked)
+
+
 # -- blocks and receipts from a node: EncodingError, or a report; nothing else --------
 def _pair() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """A recorded block whose first transaction is typed (it has an access list), with its receipts."""

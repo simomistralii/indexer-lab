@@ -56,7 +56,7 @@ chain identity and token ABIs from [registry-lab](https://github.com/simomistral
 | **Resumes** | each batch is one SQLite transaction; a crash leaves the index at the last whole batch |
 | **Gives you** | a Python API, a CLI, and a read-only local HTTP API for [explorerlab](https://github.com/simomistralii/explorerlab) |
 | **Depends on** | registry-lab and rpc-mesh; [pycryptodome, coincurve and PyNaCl](#speed) optional, for speed |
-| **Tested by** | 281 tests: recorded answers from a real geth node, Bitcoin Core's and Dogecoin Core's own test vectors, RFC 8032, and fake nodes for every family that lie, fork and fall behind on purpose |
+| **Tested by** | 282 tests: recorded answers from a real geth node, Bitcoin Core's and Dogecoin Core's own test vectors, RFC 8032, and fake nodes for every family that lie, fork and fall behind on purpose |
 
 ## Quick start
 

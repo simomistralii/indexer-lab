@@ -235,6 +235,8 @@ def receipt_envelope(receipt: Mapping[str, Any]) -> bytes:
     ]
     body = rlp.encode([first, _q(receipt, "cumulativeGasUsed"), to_bytes(receipt.get("logsBloom")), logs])
     kind = to_int(receipt.get("type", "0x0"))
+    if not 0 <= kind < 0x80:
+        raise EncodingError(f"receipt type {kind:#x} is outside 0x00..0x7f (EIP-2718)")
     return body if kind == 0 else bytes([kind]) + body
 
 
@@ -277,13 +279,45 @@ def _same(a: Any, b: Any) -> bool:
     return isinstance(a, str) and isinstance(b, str) and a.lower() == b.lower()
 
 
+#: What malformed JSON from a node raises inside the checks, before it can be
+#: turned into a sentence: a missing key, a list where an object goes, a
+#: negative number where RLP wants an unsigned one.
+_SHAPE_ERRORS = (KeyError, IndexError, TypeError, AttributeError, ValueError)
+
+
+def _malformed(where: str, exc: BaseException) -> EncodingError:
+    if isinstance(exc, EncodingError):
+        return exc
+    detail = f"missing field {exc}" if isinstance(exc, KeyError) else str(exc)
+    return EncodingError(f"{where} is malformed ({type(exc).__name__}: {detail})")
+
+
 def verify_block(
     block: Mapping[str, Any],
     receipts: Sequence[Mapping[str, Any]] | None = None,
     *,
     senders: bool = True,
 ) -> Report:
-    """Check a full block (``eth_getBlockByNumber(n, true)``) and its receipts."""
+    """Check a full block (``eth_getBlockByNumber(n, true)``) and its receipts.
+
+    A node's answer is untrusted. Whatever shape it has, this returns a
+    :class:`Report` or raises :class:`EncodingError`, never anything else, so a
+    caller can treat a broken or lying node as one and ask another.
+    """
+    if not isinstance(block, Mapping):
+        raise EncodingError(f"a block is a JSON object, not {type(block).__name__}")
+    try:
+        return _verify_block(block, receipts, senders=senders)
+    except _SHAPE_ERRORS as exc:
+        raise _malformed("the block", exc) from None
+
+
+def _verify_block(
+    block: Mapping[str, Any],
+    receipts: Sequence[Mapping[str, Any]] | None,
+    *,
+    senders: bool,
+) -> Report:
     try:
         number = to_int(block.get("number"))
     except EncodingError:
@@ -345,7 +379,7 @@ def verify_block(
             report.unchecked.append(f"withdrawals: {exc}")
 
     if receipts is not None:
-        _verify_receipts(block, txs, receipts, report)
+        verify_receipts(block, txs, receipts, report)
     return report
 
 
@@ -356,6 +390,25 @@ def effective_gas_price(tx: Mapping[str, Any], base_fee: int | None) -> int | No
     if base_fee is None:
         return None
     return min(to_int(tx["maxFeePerGas"]), base_fee + to_int(tx["maxPriorityFeePerGas"]))
+
+
+def verify_receipts(
+    block: Mapping[str, Any],
+    txs: Sequence[Mapping[str, Any]],
+    receipts: Sequence[Mapping[str, Any]],
+    report: Report,
+) -> None:
+    """Check receipts against ``receiptsRoot`` and their transactions; add to ``report``.
+
+    Like :func:`verify_block`, raises only :class:`EncodingError` however the
+    receipts are shaped.
+    """
+    if not isinstance(receipts, (list, tuple)) or not all(isinstance(r, Mapping) for r in receipts):
+        raise EncodingError("receipts are a list of JSON objects")
+    try:
+        _verify_receipts(block, txs, receipts, report)
+    except _SHAPE_ERRORS as exc:
+        raise _malformed("the receipts", exc) from None
 
 
 def _verify_receipts(

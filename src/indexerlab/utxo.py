@@ -69,8 +69,13 @@ class _Reader:
         first = self.take(1)[0]
         if first < 0xFD:
             return first
-        size = {0xFD: 2, 0xFE: 4, 0xFF: 8}[first]
-        return int.from_bytes(self.take(size), "little")
+        size, least = {0xFD: (2, 0xFD), 0xFE: (4, 0x10000), 0xFF: (8, 0x100000000)}[first]
+        value = int.from_bytes(self.take(size), "little")
+        if value < least:
+            # Bitcoin Core refuses these ("non-canonical ReadCompactSize()"): the
+            # same count would have two spellings, and so the bytes two txids.
+            raise ParseError(f"non-canonical CompactSize {value} in {size + 1} bytes")
+        return value
 
     def varbytes(self) -> bytes:
         return self.take(self.varint())

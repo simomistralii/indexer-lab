@@ -500,7 +500,11 @@ class FakeChain:
         return out
 
 
-LIES = ("tx-value", "sender", "receipt-log", "trace", "header")
+LIES = ("tx-value", "sender", "receipt-log", "trace", "header", "tx-null", "receipt-null", "receipt-type")
+# The last three are broken rather than clever: a null where a transaction or a
+# receipt goes, and a receipt type that does not fit in one byte. sec-lab's
+# fuzzing found that each of them stopped the sync with a Python error instead
+# of having the node replaced.
 
 
 class FakeEvmNode:
@@ -561,6 +565,8 @@ class FakeEvmNode:
             block["transactions"][0]["from"] = account("carol")
         if self.lie == "header" and number > 0:
             block["timestamp"] = hex(evm.to_int(block["timestamp"]) + 1)
+        if self.lie == "tx-null" and full and block["transactions"]:
+            block["transactions"][0] = None
         return block
 
     def _receipts(self, number: int) -> list[dict[str, Any]]:
@@ -571,6 +577,10 @@ class FakeEvmNode:
                     if entry["address"] == TOKEN:
                         entry["data"] = "0x" + _word(evm.to_int(entry["data"]) * 1000)
                         return receipts
+        if self.lie == "receipt-null" and receipts:
+            receipts[0] = None  # type: ignore[call-overload]
+        if self.lie == "receipt-type" and receipts:
+            receipts[0]["type"] = "0x100"
         return receipts
 
     def handle(self, method: str, params: list[Any]) -> Any:

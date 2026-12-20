@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "indexer-lab"
-version = "0.2.0"
+version = "0.2.1"
 description = "A self-hosted indexer for EVM, Bitcoin, Litecoin, Dogecoin and Solana: address history from your own nodes, every block checked before it is stored. No explorer, no hosted API."
 readme = "README.md"
 requires-python = ">=3.10"

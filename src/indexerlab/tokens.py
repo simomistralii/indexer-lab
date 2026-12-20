@@ -81,7 +81,12 @@ def _uint_array(data: bytes, offset: int) -> list[int]:
 
 def decode_log(log: Mapping[str, Any], log_index: int) -> list[TokenTransfer]:
     """Token transfers in one log; ``[]`` if it is not one. Raises :class:`Malformed`."""
-    topics = [str(t).lower() for t in log.get("topics") or []]
+    if not isinstance(log, Mapping):
+        raise Malformed(f"a log is a JSON object, not {type(log).__name__}")
+    raw_topics = log.get("topics") or []
+    if not isinstance(raw_topics, list):
+        raise Malformed("topics is not a list")
+    topics = [str(t).lower() for t in raw_topics]
     if not topics or topics[0] not in TOKEN_TOPICS:
         return []
     try:
@@ -125,7 +130,13 @@ def decode_receipts(receipts: Sequence[Mapping[str, Any]]) -> tuple[list[list[To
     position = 0
     for receipt in receipts:
         found: list[TokenTransfer] = []
-        for log in receipt.get("logs") or []:
+        logs = receipt.get("logs") if isinstance(receipt, Mapping) else None
+        if not isinstance(logs, list):
+            if logs is not None or not isinstance(receipt, Mapping):
+                malformed += 1
+            out.append(found)
+            continue
+        for log in logs:
             try:
                 found.extend(decode_log(log, position))
             except Malformed:

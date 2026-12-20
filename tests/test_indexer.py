@@ -111,6 +111,9 @@ def honest_dump(tmp_path_factory, chain) -> dict[str, Any]:
         ("sender", "another sender"),
         ("receipt-log", "receiptsRoot"),
         ("header", "header does not hash"),
+        ("tx-null", "the block is malformed"),
+        ("receipt-null", "receipts are a list of JSON objects"),
+        ("receipt-type", "type differs"),
     ],
 )
 def test_a_lying_node_is_caught_and_replaced(make_indexer, chain, honest_dump, lie: str, reason: str) -> None:

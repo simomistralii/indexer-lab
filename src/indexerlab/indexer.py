@@ -411,7 +411,10 @@ class EvmIndexer(Indexer):
             if self.settings.verify == "off":
                 continue
             check = evm.Report(f.report.number, f.report.hash)
-            evm._verify_receipts(f.block, f.block.get("transactions") or [], f.receipts or [], check)
+            try:
+                evm.verify_receipts(f.block, f.block.get("transactions") or [], f.receipts or [], check)
+            except evm.EncodingError as exc:
+                raise _Retry(self.mesh.answered_by, f"block {f.report.number}: {exc}") from None
             if check.problems:
                 raise _Retry(self.mesh.answered_by, f"block {f.report.number}: {check.problems[0]}")
             if check.unchecked:
@@ -421,7 +424,11 @@ class EvmIndexer(Indexer):
             f.report.checked.extend(check.checked)
 
     def _statuses(self, f: _Fetched) -> list[int | None]:
-        return [None if r.get("status") is None else evm.to_int(r["status"]) for r in f.receipts or []]
+        out: list[int | None] = []
+        for r in f.receipts or []:
+            status = r.get("status") if isinstance(r, Mapping) else None
+            out.append(None if status is None else evm.to_int(status))
+        return out
 
     def _trace_one(self, f: _Fetched, method: str, answer: Any) -> tuple[list[traces.Internal], list[traces.Reward]]:
         txs = f.block.get("transactions") or []

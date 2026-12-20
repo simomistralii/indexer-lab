@@ -42,7 +42,24 @@ def int_bytes(value: int) -> bytes:
     return b"" if value == 0 else value.to_bytes((value.bit_length() + 7) // 8, "big")
 
 
+def _long_length(data: bytes, pos: int, size: int, what: str) -> int:
+    """The length after a long-form prefix: present in full, no leading zero, 56 or more."""
+    field = data[pos + 1 : pos + 1 + size]
+    if len(field) != size:
+        raise RlpError(f"truncated RLP {what} length")
+    if field[0] == 0:
+        raise RlpError(f"RLP {what} length has a leading zero byte (non-canonical)")
+    length = int.from_bytes(field, "big")
+    if length < 56:
+        raise RlpError(f"RLP {what} of {length} bytes must use the short form (non-canonical)")
+    return length
+
+
 def _decode_at(data: bytes, pos: int) -> tuple[Item, int]:
+    """One item at ``pos``. Only the canonical encoding is accepted, as geth does:
+    a single byte below 0x80 is itself, short items use the short form, and
+    lengths carry no leading zero. Otherwise two different byte strings would
+    decode to the same value."""
     if pos >= len(data):
         raise RlpError("truncated RLP")
     first = data[pos]
@@ -52,10 +69,12 @@ def _decode_at(data: bytes, pos: int) -> tuple[Item, int]:
         end = pos + 1 + first - 0x80
         if end > len(data):
             raise RlpError("truncated RLP string")
+        if first == 0x81 and data[pos + 1] < 0x80:
+            raise RlpError("a single byte below 0x80 must not carry a prefix (non-canonical)")
         return data[pos + 1 : end], end
     if first < 0xC0:
         size = first - 0xB7
-        length = int.from_bytes(data[pos + 1 : pos + 1 + size], "big")
+        length = _long_length(data, pos, size, "string")
         start = pos + 1 + size
         if start + length > len(data):
             raise RlpError("truncated RLP string")
@@ -64,7 +83,7 @@ def _decode_at(data: bytes, pos: int) -> tuple[Item, int]:
         start, length = pos + 1, first - 0xC0
     else:
         size = first - 0xF7
-        length = int.from_bytes(data[pos + 1 : pos + 1 + size], "big")
+        length = _long_length(data, pos, size, "list")
         start = pos + 1 + size
     end = start + length
     if end > len(data):

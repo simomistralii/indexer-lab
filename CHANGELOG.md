@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.1 (2026-12-20)
+
+Malformed node answers no longer stop the sync. Found by fuzzing with
+[sec-lab](https://github.com/simomistralii/sec-lab).
+
+* A block or receipts list with a `null`, a string or a number where an object
+  goes, or a receipt type that does not fit in one byte, used to raise a Python
+  error (`AttributeError`, `TypeError`, `ValueError`) out of the receipt check,
+  which nothing caught: one broken or hostile node stopped `sync`. Now
+  `verify_block` and the new public `verify_receipts` raise only
+  `EncodingError`, and the indexer retries that block on another node, as it
+  already did for a node that lies with well-formed data. The fake EVM node has
+  three new lies (`tx-null`, `receipt-null`, `receipt-type`) that the
+  lying-node test runs.
+* Token decoding counts a receipt or log that is not a JSON object as malformed
+  instead of crashing.
+* `rlp.decode` accepts the canonical encoding only, like geth: no prefix on a
+  single byte below 0x80, no long form for short items, no leading zero in a
+  length.
+* Bitcoin-family parsing refuses a CompactSize count written longer than it
+  needs to be, as Bitcoin Core does ("non-canonical ReadCompactSize()").
+* A receipt type outside 0x00..0x7f is an `EncodingError` (EIP-2718).
+
 ## 0.2.0 (2026-12-20)
 
 Bitcoin, Litecoin, Dogecoin and Solana, beside EVM chains.

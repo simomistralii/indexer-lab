@@ -29,7 +29,7 @@ classifiers = [
 # Both are the author's own labs, pinned to a commit.
 dependencies = [
   "registry-lab @ git+https://github.com/simomistralii/registry-lab@6573b0fcc4abae1d3576429b4b7ca771de4959e9",
-  "rpc-mesh @ git+https://github.com/simomistralii/rpc-mesh@20583d264b7b5fe32d250f83d67ae63b7eb9341e",
+  "rpc-mesh @ git+https://github.com/simomistralii/rpc-mesh@138f90498bc146569890b5ecb8268ab19f7a78eb",
 ]
 
 [project.optional-dependencies]

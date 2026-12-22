@@ -60,10 +60,10 @@ chain identity and token ABIs from [registry-lab](https://github.com/simomistral
 
 ## Quick start
 
-indexer-lab is not on PyPI. Install it from this repository:
+indexer-lab is on PyPI:
 
 ```console
-$ pip install "indexer-lab[fast] @ git+https://github.com/simomistralii/indexer-lab"
+$ pip install "indexer-lab[fast]"
 ```
 
 Point it at your node (or nodes), in `indexer.json`:
